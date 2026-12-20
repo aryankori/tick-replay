@@ -75,3 +75,60 @@ pub fn format(w: *std.Io.Writer, t: Tick) std.Io.Writer.Error!void {
     const frac = p % scale;
     try w.print("{d},{s},{d}.{d:0>4},{d}\n", .{ t.ts_ms, t.symbol, whole, frac, t.size });
 }
+
+const testing = std.testing;
+
+test "parseLine reads a well formed tick" {
+    const t = try parseLine("1700000000007,SYN,100.0500,120\r\n");
+    try testing.expectEqual(@as(u64, 1700000000007), t.ts_ms);
+    try testing.expectEqualStrings("SYN", t.symbol);
+    try testing.expectEqual(@as(i64, 1_000_500), t.price);
+    try testing.expectEqual(@as(u32, 120), t.size);
+}
+
+test "parseLine rejects malformed lines" {
+    try testing.expectError(error.MissingField, parseLine("1,SYN,1.0"));
+    try testing.expectError(error.TooManyFields, parseLine("1,SYN,1.0,5,9"));
+    try testing.expectError(error.BadTimestamp, parseLine("x,SYN,1.0,5"));
+    try testing.expectError(error.EmptySymbol, parseLine("1,,1.0,5"));
+    try testing.expectError(error.BadPrice, parseLine("1,SYN,abc,5"));
+    try testing.expectError(error.BadSize, parseLine("1,SYN,1.0,-5"));
+}
+
+test "parsePrice edge cases" {
+    try testing.expectEqual(@as(i64, 10_000), try parsePrice("1"));
+    try testing.expectEqual(@as(i64, 15_000), try parsePrice("1.5"));
+    try testing.expectEqual(@as(i64, 1), try parsePrice("0.0001"));
+    try testing.expectError(error.BadPrice, parsePrice("1.00001"));
+    try testing.expectError(error.BadPrice, parsePrice("1."));
+    try testing.expectError(error.BadPrice, parsePrice(".5"));
+    try testing.expectError(error.BadPrice, parsePrice("-1.0"));
+    try testing.expectError(error.BadPrice, parsePrice("0"));
+    try testing.expectError(error.BadPrice, parsePrice("99999999999999999999"));
+}
+
+test "isHeader" {
+    try testing.expect(isHeader("ts_ms,symbol,price,size"));
+    try testing.expect(!isHeader("1,SYN,1.0,5"));
+}
+
+test "format then parse round trips for random ticks" {
+    var prng = std.Random.DefaultPrng.init(42);
+    const rand = prng.random();
+    var buf: [128]u8 = undefined;
+    for (0..2000) |_| {
+        const t: Tick = .{
+            .ts_ms = rand.int(u40),
+            .symbol = "ABC",
+            .price = rand.intRangeAtMost(i64, 1, 10_000_000_000),
+            .size = rand.int(u32),
+        };
+        var w: std.Io.Writer = .fixed(&buf);
+        try format(&w, t);
+        const back = try parseLine(w.buffered());
+        try testing.expectEqual(t.ts_ms, back.ts_ms);
+        try testing.expectEqual(t.price, back.price);
+        try testing.expectEqual(t.size, back.size);
+        try testing.expectEqualStrings(t.symbol, back.symbol);
+    }
+}

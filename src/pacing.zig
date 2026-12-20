@@ -35,3 +35,38 @@ pub fn dueOffsetNs(first_ms: u64, cur_ms: u64, speed: Speed) u64 {
 pub fn sleepNs(due_ns: u64, elapsed_ns: u64) u64 {
     return if (due_ns > elapsed_ns) due_ns - elapsed_ns else 0;
 }
+
+const testing = std.testing;
+
+test "parseSpeed" {
+    try testing.expect((try parseSpeed("max")) == .max);
+    try testing.expectEqual(@as(f64, 2.5), (try parseSpeed("2.5")).factor);
+    try testing.expectError(error.BadSpeed, parseSpeed("0"));
+    try testing.expectError(error.BadSpeed, parseSpeed("-3"));
+    try testing.expectError(error.BadSpeed, parseSpeed("fast"));
+    try testing.expectError(error.BadSpeed, parseSpeed("inf"));
+}
+
+test "dueOffsetNs scales by speed" {
+    try testing.expectEqual(@as(u64, 1_000_000_000), dueOffsetNs(1000, 2000, .{ .factor = 1 }));
+    try testing.expectEqual(@as(u64, 100_000_000), dueOffsetNs(1000, 2000, .{ .factor = 10 }));
+    try testing.expectEqual(@as(u64, 0), dueOffsetNs(1000, 2000, .max));
+    try testing.expectEqual(@as(u64, 0), dueOffsetNs(2000, 1000, .{ .factor = 1 }));
+}
+
+test "dueOffsetNs never decreases as time advances" {
+    var prng = std.Random.DefaultPrng.init(7);
+    const rand = prng.random();
+    for (0..1000) |_| {
+        const speed: Speed = .{ .factor = rand.float(f64) * 100 + 0.01 };
+        const a = rand.intRangeAtMost(u64, 0, 1_000_000);
+        const b = a + rand.intRangeAtMost(u64, 0, 1_000_000);
+        try testing.expect(dueOffsetNs(0, a, speed) <= dueOffsetNs(0, b, speed));
+    }
+}
+
+test "sleepNs" {
+    try testing.expectEqual(@as(u64, 40), sleepNs(100, 60));
+    try testing.expectEqual(@as(u64, 0), sleepNs(100, 100));
+    try testing.expectEqual(@as(u64, 0), sleepNs(100, 500));
+}

@@ -108,3 +108,41 @@ pub const usage =
     \\  tick-replay --help | --version
     \\
 ;
+
+const testing = std.testing;
+
+test "parse replay with all flags" {
+    const c = try parse(&.{ "replay", "a.csv", "--speed", "4", "--symbol", "X", "--limit", "9", "--skip-bad" });
+    try testing.expectEqualStrings("a.csv", c.replay.path);
+    try testing.expectEqual(@as(f64, 4), c.replay.speed.factor);
+    try testing.expectEqualStrings("X", c.replay.symbol.?);
+    try testing.expectEqual(@as(u64, 9), c.replay.limit.?);
+    try testing.expect(c.replay.skip_bad);
+}
+
+test "parse replay max speed and stdin" {
+    const c = try parse(&.{ "replay", "-", "--speed", "max" });
+    try testing.expectEqualStrings("-", c.replay.path);
+    try testing.expect(c.replay.speed == .max);
+}
+
+test "parse gen defaults and overrides" {
+    const d = try parse(&.{"gen"});
+    try testing.expectEqual(@as(u64, 1000), d.gen.ticks);
+    const c = try parse(&.{ "gen", "--ticks", "5", "--seed", "9", "--symbol", "Q" });
+    try testing.expectEqual(@as(u64, 5), c.gen.ticks);
+    try testing.expectEqual(@as(u64, 9), c.gen.seed);
+    try testing.expectEqualStrings("Q", c.gen.symbol);
+}
+
+test "parse errors" {
+    try testing.expectError(error.NoCommand, parse(&.{}));
+    try testing.expectError(error.UnknownCommand, parse(&.{"dance"}));
+    try testing.expectError(error.MissingFile, parse(&.{"replay"}));
+    try testing.expectError(error.MissingValue, parse(&.{ "replay", "a", "--speed" }));
+    try testing.expectError(error.BadSpeed, parse(&.{ "replay", "a", "--speed", "0" }));
+    try testing.expectError(error.BadNumber, parse(&.{ "gen", "--ticks", "x" }));
+    try testing.expectError(error.UnknownFlag, parse(&.{ "gen", "--nope" }));
+    try testing.expect((try parse(&.{"--help"})) == .help);
+    try testing.expect((try parse(&.{"--version"})) == .version);
+}
