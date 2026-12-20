@@ -69,7 +69,9 @@ pub fn parsePrice(s: []const u8) error{BadPrice}!i64 {
 
 /// Write one tick as a CSV line, always with 4 price decimals.
 pub fn format(w: *std.Io.Writer, t: Tick) std.Io.Writer.Error!void {
-    const whole = @divTrunc(t.price, price_scale);
-    const frac = @mod(t.price, price_scale);
+    const p: u64 = @intCast(@max(t.price, 0));
+    const scale: u64 = @intCast(price_scale);
+    const whole = p / scale;
+    const frac = p % scale;
     try w.print("{d},{s},{d}.{d:0>4},{d}\n", .{ t.ts_ms, t.symbol, whole, frac, t.size });
 }
