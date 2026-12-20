@@ -1,1 +1,2 @@
-//! tick-replay library root. Modules are added one per commit.
+//! tick-replay library root.
+pub const tick = @import("tick.zig");
