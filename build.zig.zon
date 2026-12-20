@@ -1,0 +1,13 @@
+.{
+    .name = .tick_replay,
+    .fingerprint = 0x5d8972a4831bf7d8,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "LICENSE",
+        "README.md",
+    },
+}
